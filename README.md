@@ -404,6 +404,11 @@ caching, stale fallback, statistics and anomaly detection without further change
   time. The Development defaults (`demo` / `demo-password` and the generated key) let the app
   run straight after clone, and no real secret is committed; other environments must
   configure both or the app does not start.
+- **No HTTP-to-HTTPS redirect.** API clients do not reliably follow redirects, and a bearer
+  token sent over plain HTTP is already exposed before a redirect could happen. HTTPS belongs
+  to the hosting layer (an HTTPS-only endpoint or a TLS-terminating proxy). Locally the app
+  runs on `http://localhost:5169`; the `https` launch profile (`https://localhost:7013`)
+  is available when a trusted development certificate is installed.
 - **Anomaly detection separates the rule from the timer.** `PerformanceAnomalyDetector` in
   `Core` compares the recent window, taken from timestamped samples, with the overall
   average, taken from the exact counters. `PerformanceAnomalyMonitor` runs it with a

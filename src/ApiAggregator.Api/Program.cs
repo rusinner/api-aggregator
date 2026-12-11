@@ -60,7 +60,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// No HTTPS redirection on purpose: API clients do not reliably follow redirects, and a bearer
+// token sent over plain HTTP is already exposed before any redirect could happen. HTTPS is
+// enforced where the app is hosted (an HTTPS-only endpoint or a TLS-terminating proxy).
 app.UseAuthentication();
 app.UseAuthorization();
 
