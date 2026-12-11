@@ -1,10 +1,12 @@
 using ApiAggregator.Core.Interfaces;
+using ApiAggregator.Infrastructure.Caching;
 using ApiAggregator.Infrastructure.Clients.GitHub;
 using ApiAggregator.Infrastructure.Clients.NewsApi;
 using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
 using ApiAggregator.Infrastructure.Http;
 using ApiAggregator.Infrastructure.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
@@ -24,6 +26,15 @@ public static class InfrastructureServiceCollectionExtensions
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
+        services.AddOptions<CacheOptions>()
+            .BindConfiguration(CacheOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // Singleton: the cache must outlive individual requests to be useful.
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<ISourceResultCache, MemorySourceResultCache>();
+
         services.AddExternalApiClient<OpenWeatherMapClient, OpenWeatherMapOptions>(OpenWeatherMapOptions.SectionName);
         services.AddExternalApiClient<NewsApiClient, NewsApiOptions>(NewsApiOptions.SectionName);
         services.AddExternalApiClient<GitHubClient, GitHubOptions>(GitHubOptions.SectionName);

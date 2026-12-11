@@ -2,6 +2,7 @@ using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Core.Models;
 using ApiAggregator.Core.Services;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace ApiAggregator.Tests.Core;
 
@@ -11,6 +12,10 @@ public sealed class AggregationServiceTests
 
     // Upper bound used only when a test is about to fail; passing tests never wait on it.
     private static readonly TimeSpan FailSafeTimeout = TimeSpan.FromSeconds(10);
+
+    private static readonly DateTimeOffset CachedAt = new(2026, 12, 11, 8, 0, 0, TimeSpan.Zero);
+
+    private readonly ISourceResultCache _cache = Substitute.For<ISourceResultCache>();
 
     [Fact]
     public async Task AggregateAsync_WhenAllSourcesSucceed_ReturnsItemsAndSuccessStatusForEach()
@@ -219,6 +224,132 @@ public sealed class AggregationServiceTests
     }
 
     [Fact]
+    public async Task AggregateAsync_WhenFreshCacheHit_ReturnsCachedItemsWithoutCallingSource()
+    {
+        // Arrange
+        var news = FakeApiClient.Returning("News", TestItems.Create("live", source: "News"));
+        _cache.GetFresh("News", AnyQuery).Returns(new CachedSourceResult([TestItems.Create("cached", source: "News")], CachedAt));
+        var service = CreateService(news);
+
+        // Act
+        var response = await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        news.CallCount.Should().Be(0);
+        response.Items.Select(item => item.Title).Should().Equal("cached");
+        var status = response.Sources.Single();
+        status.Outcome.Should().Be(SourceOutcome.FromCache);
+        status.CachedAt.Should().Be(CachedAt);
+        status.ItemCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AggregateAsync_WhenCacheMissAndCallSucceeds_StoresResultInCache()
+    {
+        // Arrange
+        AggregatedItem[] liveItems = [TestItems.Create("live", source: "News")];
+        var service = CreateService(FakeApiClient.Returning("News", liveItems));
+
+        // Act
+        var response = await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.Sources.Single().Outcome.Should().Be(SourceOutcome.Success);
+        response.Sources.Single().CachedAt.Should().BeNull();
+        _cache.Received(1).Store("News", AnyQuery, Arg.Is<IReadOnlyList<AggregatedItem>>(items => items.SequenceEqual(liveItems)));
+    }
+
+    [Fact]
+    public async Task AggregateAsync_WhenCallFailsAndLastKnownGoodExists_ServesStaleData()
+    {
+        // Arrange
+        _cache.GetLastKnownGood("News", AnyQuery).Returns(new CachedSourceResult([TestItems.Create("old", source: "News")], CachedAt));
+        var service = CreateService(FakeApiClient.Throwing("News", new HttpRequestException("boom")));
+
+        // Act
+        var response = await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.Items.Select(item => item.Title).Should().Equal("old");
+        var status = response.Sources.Single();
+        status.Outcome.Should().Be(SourceOutcome.Stale);
+        status.Message.Should().Be("The source request failed.");
+        status.CachedAt.Should().Be(CachedAt);
+        status.ItemCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AggregateAsync_WhenCallTimesOutAndLastKnownGoodExists_ServesStaleDataWithTimeoutMessage()
+    {
+        // Arrange
+        _cache.GetLastKnownGood("News", AnyQuery).Returns(new CachedSourceResult([TestItems.Create("old", source: "News")], CachedAt));
+        var service = CreateService(FakeApiClient.Throwing("News", new TimeoutException()));
+
+        // Act
+        var response = await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        var status = response.Sources.Single();
+        status.Outcome.Should().Be(SourceOutcome.Stale);
+        status.Message.Should().Be("The source did not respond in time.");
+    }
+
+    [Fact]
+    public async Task AggregateAsync_WhenCallFailsWithoutLastKnownGood_ReportsFailedAndStoresNothing()
+    {
+        // Arrange
+        var service = CreateService(FakeApiClient.Throwing("News", new HttpRequestException("boom")));
+
+        // Act
+        var response = await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.Sources.Single().Outcome.Should().Be(SourceOutcome.Failed);
+        response.Sources.Single().CachedAt.Should().BeNull();
+        _cache.DidNotReceive().Store(Arg.Any<string>(), Arg.Any<AggregationQuery>(), Arg.Any<IReadOnlyList<AggregatedItem>>());
+    }
+
+    [Fact]
+    public async Task AggregateAsync_WhenCallerCancels_DoesNotFallBackToStaleData()
+    {
+        // Arrange
+        _cache.GetLastKnownGood("Slow", AnyQuery).Returns(new CachedSourceResult([TestItems.Create("old")], CachedAt));
+        var fetchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = CreateService(new FakeApiClient("Slow", async (_, ct) =>
+        {
+            fetchStarted.SetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            return [];
+        }));
+        using var callerCancellation = new CancellationTokenSource();
+
+        // Act
+        var aggregation = service.AggregateAsync(AnyQuery, callerCancellation.Token);
+        await fetchStarted.Task.WaitAsync(FailSafeTimeout, TestContext.Current.CancellationToken);
+        await callerCancellation.CancelAsync();
+
+        // Assert
+        await FluentActions.Awaiting(() => aggregation).Should().ThrowAsync<OperationCanceledException>();
+        _cache.DidNotReceive().GetLastKnownGood(Arg.Any<string>(), Arg.Any<AggregationQuery>());
+    }
+
+    [Fact]
+    public async Task AggregateAsync_WhenSourceIsSkipped_DoesNotTouchTheCache()
+    {
+        // Arrange
+        var service = CreateService(new FakeApiClient(
+            "Weather",
+            (_, _) => Task.FromResult<IReadOnlyList<AggregatedItem>>([]),
+            skipReason: "Requires the 'city' parameter."));
+
+        // Act
+        await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        _cache.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AggregateAsync_WithNoSources_ReturnsEmptyResponse()
     {
         // Arrange
@@ -232,6 +363,8 @@ public sealed class AggregationServiceTests
         response.Sources.Should().BeEmpty();
     }
 
-    private static AggregationService CreateService(params IExternalApiClient[] clients) =>
-        new(clients, NullLogger<AggregationService>.Instance);
+    // A substitute cache misses by default (returns null), so tests without cache setup
+    // exercise the live-call path.
+    private AggregationService CreateService(params IExternalApiClient[] clients) =>
+        new(clients, _cache, NullLogger<AggregationService>.Instance);
 }

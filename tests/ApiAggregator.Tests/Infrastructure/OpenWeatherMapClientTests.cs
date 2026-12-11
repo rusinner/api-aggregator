@@ -1,9 +1,11 @@
 using System.Net;
+using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Core.Models;
 using ApiAggregator.Core.Services;
 using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
 using ApiAggregator.Infrastructure.Options;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace ApiAggregator.Tests.Infrastructure;
 
@@ -129,7 +131,7 @@ public sealed class OpenWeatherMapClientTests
 
         foreach (var client in failingClients)
         {
-            var service = new AggregationService([client], logger);
+            var service = new AggregationService([client], Substitute.For<ISourceResultCache>(), logger);
 
             // Act
             var response = await service.AggregateAsync(new AggregationQuery { City = "Athens" }, TestContext.Current.CancellationToken);

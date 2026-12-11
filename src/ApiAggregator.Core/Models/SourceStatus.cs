@@ -12,7 +12,11 @@ public sealed record SourceStatus
 
     public long DurationMs { get; init; }
 
-    // Why the source failed or was skipped; null on success. Short and caller-safe:
-    // full exception details go to the logs only.
+    // Why the source failed, fell back to stale data or was skipped; null on success.
+    // Short and caller-safe: full exception details go to the logs only.
     public string? Message { get; init; }
+
+    // When the served data was fetched; set only for FromCache and Stale, so callers can
+    // judge how old the data is.
+    public DateTimeOffset? CachedAt { get; init; }
 }

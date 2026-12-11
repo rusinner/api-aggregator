@@ -1,4 +1,5 @@
 using ApiAggregator.Core.Interfaces;
+using ApiAggregator.Infrastructure.Caching;
 using ApiAggregator.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,20 @@ public sealed class InfrastructureRegistrationTests
 
         // Assert
         clients.Select(client => client.Name).Should().BeEquivalentTo("OpenWeatherMap", "NewsAPI", "GitHub");
+    }
+
+    [Fact]
+    public void AddInfrastructure_RegistersOneSharedResultCache()
+    {
+        // Arrange
+        using var provider = BuildProvider(ValidSettings);
+
+        // Act
+        var first = provider.GetRequiredService<ISourceResultCache>();
+        var second = provider.GetRequiredService<ISourceResultCache>();
+
+        // Assert
+        first.Should().BeOfType<MemorySourceResultCache>().And.BeSameAs(second);
     }
 
     [Theory]
@@ -70,6 +85,9 @@ public sealed class InfrastructureRegistrationTests
     [InlineData("NewsApi:Language", "e&n")]
     [InlineData("GitHub:BaseUrl", "not/absolute")]
     [InlineData("GitHub:PageSize", "101")]
+    [InlineData("Cache:FreshTtl", "00:00:00")]
+    [InlineData("Cache:StaleTtl", "00:05:00")]
+    [InlineData("Cache:MaxEntries", "0")]
     public void AddInfrastructure_WithInvalidSetting_FailsStartupValidation(string key, string? value)
     {
         // Arrange
