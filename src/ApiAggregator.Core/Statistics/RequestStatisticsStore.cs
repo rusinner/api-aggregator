@@ -34,8 +34,11 @@ public sealed class RequestStatisticsStore(IOptions<StatisticsOptions> options, 
         GeneratedAt = timeProvider.GetUtcNow(),
         FastThresholdMs = _options.FastThresholdMs,
         SlowThresholdMs = _options.SlowThresholdMs,
+        // An API is added to the dictionary just before its first call is counted; skipping
+        // zero-request entries means a reader never sees an API that has not been called yet.
         Apis = [.. _apis
             .Select(pair => ToApiStatistics(pair.Key, pair.Value.Counters))
+            .Where(statistics => statistics.TotalRequests > 0)
             .OrderBy(statistics => statistics.Api, StringComparer.Ordinal)],
     };
 

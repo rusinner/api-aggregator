@@ -66,13 +66,13 @@ public sealed class RequestStatisticsStoreTests
         })).ToArray();
 
         // Act: read many snapshots while the counters are changing underneath.
-        var inconsistentSnapshots = 0;
+        var inconsistentSnapshots = new List<ApiStatistics>();
         for (var read = 0; read < 2_000; read++)
         {
             var api = store.GetSnapshot().Apis.SingleOrDefault();
             if (api is not null && !IsConsistent(api))
             {
-                inconsistentSnapshots++;
+                inconsistentSnapshots.Add(api);
             }
         }
 
@@ -80,7 +80,7 @@ public sealed class RequestStatisticsStoreTests
         await Task.WhenAll(writers);
 
         // Assert
-        inconsistentSnapshots.Should().Be(0);
+        inconsistentSnapshots.Should().BeEmpty();
     }
 
     [Theory]
