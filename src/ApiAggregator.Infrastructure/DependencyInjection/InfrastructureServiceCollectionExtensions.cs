@@ -1,4 +1,5 @@
 using ApiAggregator.Core.Interfaces;
+using ApiAggregator.Infrastructure.Clients.NewsApi;
 using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
 using ApiAggregator.Infrastructure.Options;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ public static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.AddExternalApiClient<OpenWeatherMapClient, OpenWeatherMapOptions>(OpenWeatherMapOptions.SectionName);
+        services.AddExternalApiClient<NewsApiClient, NewsApiOptions>(NewsApiOptions.SectionName);
 
         return services;
     }

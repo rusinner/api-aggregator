@@ -1,5 +1,4 @@
 using ApiAggregator.Core.Interfaces;
-using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
 using ApiAggregator.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +12,8 @@ public sealed class InfrastructureRegistrationTests
     {
         ["OpenWeatherMap:BaseUrl"] = "https://owm.example/base",
         ["OpenWeatherMap:TimeoutSeconds"] = "7",
+        ["NewsApi:BaseUrl"] = "https://news.example/",
+        ["NewsApi:TimeoutSeconds"] = "8",
     };
 
     [Fact]
@@ -25,22 +26,27 @@ public sealed class InfrastructureRegistrationTests
         var clients = provider.GetServices<IExternalApiClient>();
 
         // Assert
-        clients.Select(client => client.Name).Should().BeEquivalentTo("OpenWeatherMap");
+        clients.Select(client => client.Name).Should().BeEquivalentTo("OpenWeatherMap", "NewsAPI");
     }
 
-    [Fact]
-    public void AddInfrastructure_WithValidConfiguration_ConfiguresEachNamedHttpClientFromItsSection()
+    [Theory]
+    [InlineData("OpenWeatherMapClient", "https://owm.example/base/", 7)]
+    [InlineData("NewsApiClient", "https://news.example/", 8)]
+    public void AddInfrastructure_WithValidConfiguration_ConfiguresEachNamedHttpClientFromItsSection(
+        string httpClientName,
+        string expectedBaseAddress,
+        int expectedTimeoutSeconds)
     {
         // Arrange
         using var provider = BuildProvider(ValidSettings);
         var factory = provider.GetRequiredService<IHttpClientFactory>();
 
         // Act
-        using var httpClient = factory.CreateClient(nameof(OpenWeatherMapClient));
+        using var httpClient = factory.CreateClient(httpClientName);
 
         // Assert
-        httpClient.BaseAddress.Should().Be(new Uri("https://owm.example/base/"));
-        httpClient.Timeout.Should().Be(TimeSpan.FromSeconds(7));
+        httpClient.BaseAddress.Should().Be(new Uri(expectedBaseAddress));
+        httpClient.Timeout.Should().Be(TimeSpan.FromSeconds(expectedTimeoutSeconds));
         httpClient.DefaultRequestHeaders.UserAgent.ToString().Should().Be("ApiAggregator/1.0");
     }
 
@@ -49,6 +55,9 @@ public sealed class InfrastructureRegistrationTests
     [InlineData("OpenWeatherMap:BaseUrl", "relative/path")]
     [InlineData("OpenWeatherMap:TimeoutSeconds", "0")]
     [InlineData("OpenWeatherMap:TimeoutSeconds", "61")]
+    [InlineData("NewsApi:BaseUrl", null)]
+    [InlineData("NewsApi:PageSize", "0")]
+    [InlineData("NewsApi:PageSize", "101")]
     public void AddInfrastructure_WithInvalidSetting_FailsStartupValidation(string key, string? value)
     {
         // Arrange
@@ -59,8 +68,9 @@ public sealed class InfrastructureRegistrationTests
         var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
 
         // Assert
+        var sectionName = key.Split(':')[0];
         act.Should().Throw<OptionsValidationException>()
-            .Which.OptionsName.Should().Be(Microsoft.Extensions.Options.Options.DefaultName);
+            .Which.OptionsType.Name.Should().Be($"{sectionName}Options");
     }
 
     private static ServiceProvider BuildProvider(Dictionary<string, string?> settings)
