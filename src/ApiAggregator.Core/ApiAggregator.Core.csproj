@@ -3,6 +3,10 @@
   <!-- Domain models, abstractions and pure business logic. No references to other projects. -->
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ApiAggregator.Tests" />
   </ItemGroup>
 
