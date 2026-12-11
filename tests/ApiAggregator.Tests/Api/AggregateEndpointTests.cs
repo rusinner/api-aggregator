@@ -16,7 +16,7 @@ namespace ApiAggregator.Tests.Api;
 public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
-    private readonly IAggregationService _service = Substitute.For<IAggregationService>();
+    private readonly IAggregationService _service = CreateServiceReturningEmptyResponse();
 
     [Fact]
     public async Task Get_WithValidParameters_Returns200AndPassesParsedQueryToService()
@@ -43,7 +43,7 @@ public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factor
                 query.City == "Athens" &&
                 query.Category == "tech" &&
                 query.From == new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero) &&
-                query.To == new DateTimeOffset(2026, 1, 31, 0, 0, 0, TimeSpan.Zero) &&
+                query.To == new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero).AddTicks(-1) &&
                 query.SortBy == SortField.Title &&
                 query.Order == SortOrder.Asc),
             Arg.Any<CancellationToken>());
@@ -62,6 +62,49 @@ public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factor
         await _service.Received(1).AggregateAsync(
             Arg.Is<AggregationQuery>(query => query.From == new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.FromHours(3))),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Get_WithDateOnlyTo_BindsToLastTickOfThatDay()
+    {
+        // Arrange
+        var client = CreateClient();
+
+        // Act
+        await client.GetAsync("/api/aggregate?query=x&to=2026-01-31", TestContext.Current.CancellationToken);
+
+        // Assert
+        await _service.Received(1).AggregateAsync(
+            Arg.Is<AggregationQuery>(query => query.To == new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero).AddTicks(-1)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Get_WithToIncludingTime_BindsToExactInstant()
+    {
+        // Arrange
+        var client = CreateClient();
+
+        // Act
+        await client.GetAsync("/api/aggregate?query=x&to=2026-01-31T10:00:00Z", TestContext.Current.CancellationToken);
+
+        // Assert
+        await _service.Received(1).AggregateAsync(
+            Arg.Is<AggregationQuery>(query => query.To == new DateTimeOffset(2026, 1, 31, 10, 0, 0, TimeSpan.Zero)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Get_WithSameDateOnlyFromAndTo_Returns200ForThatSingleDay()
+    {
+        // Arrange
+        var client = CreateClient();
+
+        // Act
+        var response = await client.GetAsync("/api/aggregate?query=x&from=2026-01-31&to=2026-01-31", TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -154,6 +197,16 @@ public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factor
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
         problem!.Title.Should().Be("An unexpected error occurred.");
         problem.Extensions.Should().ContainKey("traceId");
+    }
+
+    // An unconfigured substitute returns null, which MVC turns into 204; tests that care
+    // about the payload override this default.
+    private static IAggregationService CreateServiceReturningEmptyResponse()
+    {
+        var service = Substitute.For<IAggregationService>();
+        service.AggregateAsync(Arg.Any<AggregationQuery>(), Arg.Any<CancellationToken>())
+            .Returns(new AggregationResponse { Items = [], Sources = [] });
+        return service;
     }
 
     private HttpClient CreateClient() =>

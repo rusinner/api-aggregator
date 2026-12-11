@@ -75,6 +75,24 @@ public sealed class AggregatedItemFilterTests
     }
 
     [Fact]
+    public void Apply_WithToAtLastTickOfDay_IncludesWholeDayAndExcludesNextMidnight()
+    {
+        // Arrange
+        var nextMidnight = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
+        AggregatedItem[] items =
+        [
+            TestItems.Create("LateEvening", date: new DateTimeOffset(2026, 1, 31, 23, 59, 59, TimeSpan.Zero)),
+            TestItems.Create("NextMidnight", date: nextMidnight),
+        ];
+
+        // Act
+        var result = AggregatedItemFilter.Apply(items, new AggregationQuery { To = nextMidnight.AddTicks(-1) });
+
+        // Assert
+        result.Select(item => item.Title).Should().Equal("LateEvening");
+    }
+
+    [Fact]
     public void Apply_WithCategoryAndDateRange_AppliesAllFiltersTogether()
     {
         // Arrange

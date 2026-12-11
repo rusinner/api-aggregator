@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ApiAggregator.Api.ModelBinding;
 using ApiAggregator.Core.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,6 +40,7 @@ public sealed class AggregateRequest : IValidatableObject
     public DateTimeOffset? From { get; set; }
 
     [FromQuery(Name = ToName)]
+    [EndOfDayWhenDateOnly]
     public DateTimeOffset? To { get; set; }
 
     // Undefined values (including numbers such as "7") are rejected by the framework's enum binder.

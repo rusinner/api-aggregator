@@ -6,8 +6,9 @@ namespace ApiAggregator.Api.ModelBinding;
 // Binds DateTimeOffset values and treats input without an explicit offset as UTC.
 // The default binder assumes the server's local time zone, so the same request would
 // filter differently depending on where the API is hosted.
-public sealed class UtcDateTimeOffsetModelBinder : IModelBinder
+public sealed class UtcDateTimeOffsetModelBinder(bool dateOnlyMeansEndOfDay) : IModelBinder
 {
+    private const string DateOnlyFormat = "yyyy-MM-dd";
     private const DateTimeStyles ParseStyles = DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeUniversal;
 
     public Task BindModelAsync(ModelBindingContext bindingContext)
@@ -28,7 +29,7 @@ public sealed class UtcDateTimeOffsetModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, ParseStyles, out var parsed))
+        if (TryParse(text.Trim(), out var parsed))
         {
             bindingContext.Result = ModelBindingResult.Success(parsed);
         }
@@ -40,5 +41,19 @@ public sealed class UtcDateTimeOffsetModelBinder : IModelBinder
         }
 
         return Task.CompletedTask;
+    }
+
+    private bool TryParse(string text, out DateTimeOffset value)
+    {
+        if (DateOnly.TryParseExact(text, DateOnlyFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            // TimeOnly.MaxValue is the last 100 ns tick of the day, so an inclusive "<=" comparison
+            // is exactly "< start of next day". It also cannot overflow on 9999-12-31.
+            var time = dateOnlyMeansEndOfDay ? TimeOnly.MaxValue : TimeOnly.MinValue;
+            value = new DateTimeOffset(date.ToDateTime(time), TimeSpan.Zero);
+            return true;
+        }
+
+        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, ParseStyles, out value);
     }
 }
