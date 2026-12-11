@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- External API clients, caching and HTTP handlers. Implements abstractions from Core. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\ApiAggregator.Core\ApiAggregator.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ApiAggregator.Tests" />
+  </ItemGroup>
+
+</Project>

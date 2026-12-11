@@ -1,0 +1,9 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain models, abstractions and pure business logic. No references to other projects. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ApiAggregator.Tests" />
+  </ItemGroup>
+
+</Project>

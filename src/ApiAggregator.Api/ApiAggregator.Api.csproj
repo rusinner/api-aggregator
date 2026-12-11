@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>api-aggregator-7c1f2e8a-3b4d-4f6e-9a1c-2d5e8f0b6a37</UserSecretsId>
+    <!-- XML docs feed the Swagger UI descriptions. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ApiAggregator.Core\ApiAggregator.Core.csproj" />
+    <ProjectReference Include="..\ApiAggregator.Infrastructure\ApiAggregator.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets WebApplicationFactory<Program> in the test project see the entry point. -->
+    <InternalsVisibleTo Include="ApiAggregator.Tests" />
+  </ItemGroup>
+
+</Project>
