@@ -15,7 +15,7 @@ public sealed class AuthController(TokenIssuer tokenIssuer) : ControllerBase
     [HttpPost("token")]
     [EndpointSummary("Get an access token")]
     [EndpointDescription(
-        "Returns a JWT for the demo account configured with user-secrets. " +
+        "Returns a JWT for the configured demo account (in Development: demo / demo-password). " +
         "Use it in Swagger's Authorize button or as 'Authorization: Bearer {token}'.")]
     [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
