@@ -43,7 +43,7 @@ request statistics.
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/rusinner/api-aggregator.git
 cd api-aggregator
 dotnet run --project src/ApiAggregator.Api
 ```
