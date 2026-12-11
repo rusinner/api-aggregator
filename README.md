@@ -165,20 +165,20 @@ Each source runs only when it has what it needs; otherwise it is `skipped` with 
 OpenWeatherMap needs `city`, NewsAPI and GitHub need `query`, and OpenWeatherMap and NewsAPI
 also need an API key.
 
-Example: `GET /api/aggregate?query=dotnet&city=Athens` (one item per source shown, long text
-shortened):
+Example: `GET /api/aggregate?query=dotnet&city=Athens`. The response had 25 items (1 weather,
+20 repositories, 4 articles); all are shown except GitHub repositories 2 to 20:
 
 ```json
 {
   "items": [
     {
       "source": "OpenWeatherMap",
-      "title": "Athens, GR: 15.4°C, few clouds",
-      "description": "Feels like 14.6°C, humidity 64%, wind 4 m/s.",
-      "date": "2026-12-11T10:55:28+00:00",
+      "title": "Athens, GR: 15.5°C, few clouds",
+      "description": "Feels like 14.8°C, humidity 63%, wind 3.1 m/s.",
+      "date": "2026-12-11T11:16:09+00:00",
       "category": "weather",
       "url": "https://openweathermap.org/city/264371",
-      "extra": { "temperatureC": 15.37, "feelsLikeC": 14.63, "humidityPercent": 64, "windSpeedMs": 4.02, "condition": "few clouds" }
+      "extra": { "temperatureC": 15.51, "feelsLikeC": 14.76, "humidityPercent": 63, "windSpeedMs": 3.13, "condition": "few clouds" }
     },
     {
       "source": "GitHub",
@@ -191,18 +191,45 @@ shortened):
     },
     {
       "source": "NewsAPI",
+      "title": "Juan Manuel Méndez Rey: FOSS activity in November 2026",
+      "description": "What I did in free software this month, mostly in Debian. Taken from the public records (uploads, bugs, merge requests, pull requests) and trimmed by hand.\nDebian uploads\nNew packages\n<ul>\n<li>Go: grype, syft, trivy, plus new Go libraries, mostly their depend…",
+      "date": "2026-12-01T11:00:00+00:00",
+      "category": "news",
+      "url": "https://vejeta.com/en/blog/foss-activity-in-november-2026/",
+      "extra": { "sourceName": "Vejeta.com" }
+    },
+    {
+      "source": "NewsAPI",
       "title": "attackmap-analyzer-dotnet 0.3.0",
       "description": "C# / .NET (ASP.NET Core) ecosystem analyzer plugin for AttackMap (minimal APIs, attribute routing, EF Core, Identity, JwtBearer).",
       "date": "2026-11-25T19:02:03+00:00",
       "category": "news",
       "url": "https://pypi.org/project/attackmap-analyzer-dotnet/0.3.0/",
       "extra": { "sourceName": "Pypi.org" }
+    },
+    {
+      "source": "NewsAPI",
+      "title": "dotnet-WebView2.WinForms 1.0.4370.26",
+      "description": "Python.NET bindings to the Microsoft.Web.WebView2 Winforms component",
+      "date": "2026-11-23T02:35:29+00:00",
+      "category": "news",
+      "url": "https://pypi.org/project/dotnet-webview2-winforms/1.0.4370.26/",
+      "extra": { "sourceName": "Pypi.org" }
+    },
+    {
+      "source": "NewsAPI",
+      "title": "attackmap-analyzer-dotnet 0.2.1",
+      "description": "C# / .NET (ASP.NET Core) ecosystem analyzer plugin for AttackMap (minimal APIs, attribute routing, EF Core, Identity, JwtBearer).",
+      "date": "2026-11-14T23:38:49+00:00",
+      "category": "news",
+      "url": "https://pypi.org/project/attackmap-analyzer-dotnet/0.2.1/",
+      "extra": { "sourceName": "Pypi.org" }
     }
   ],
   "sources": [
-    { "source": "OpenWeatherMap", "outcome": "success", "itemCount": 1, "durationMs": 304, "message": null, "cachedAt": null },
-    { "source": "NewsAPI", "outcome": "success", "itemCount": 20, "durationMs": 324, "message": null, "cachedAt": null },
-    { "source": "GitHub", "outcome": "success", "itemCount": 20, "durationMs": 323, "message": null, "cachedAt": null }
+    { "source": "OpenWeatherMap", "outcome": "success", "itemCount": 1, "durationMs": 302, "message": null, "cachedAt": null },
+    { "source": "NewsAPI", "outcome": "success", "itemCount": 4, "durationMs": 254, "message": null, "cachedAt": null },
+    { "source": "GitHub", "outcome": "success", "itemCount": 20, "durationMs": 1139, "message": null, "cachedAt": null }
   ]
 }
 ```
@@ -222,7 +249,7 @@ Repeating the request within 5 minutes returns `fromCache` for every source. A s
 looks like this:
 
 ```json
-{ "source": "NewsAPI", "outcome": "stale", "itemCount": 20, "durationMs": 10012, "message": "The source did not respond in time.", "cachedAt": "2026-12-11T10:55:44.8414465+00:00" }
+{ "source": "NewsAPI", "outcome": "stale", "itemCount": 4, "durationMs": 10012, "message": "The source did not respond in time.", "cachedAt": "2026-12-11T10:55:44.8414465+00:00" }
 ```
 
 | Status | When |
