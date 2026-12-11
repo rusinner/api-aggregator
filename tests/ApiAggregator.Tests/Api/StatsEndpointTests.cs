@@ -4,8 +4,6 @@ using System.Text;
 using System.Text.Json;
 using ApiAggregator.Infrastructure.Clients.GitHub;
 using ApiAggregator.Tests.Infrastructure;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,8 +11,7 @@ namespace ApiAggregator.Tests.Api;
 
 // Runs the whole application (aggregation, cache, resilience, statistics) with only GitHub's
 // network replaced, to check what /api/stats reports end to end.
-public sealed class StatsEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class StatsEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string OneRepository =
         """{ "items": [ { "full_name": "dotnet/runtime", "html_url": "https://github.com/dotnet/runtime" } ] }""";
@@ -63,17 +60,11 @@ public sealed class StatsEndpointTests(WebApplicationFactory<Program> factory)
     }
 
     // A fresh host per test: statistics and cache are singletons and must not leak between tests.
-    // The "Testing" environment skips user-secrets, and the keys are blanked explicitly, so no
-    // test can ever call the real OpenWeatherMap or NewsAPI.
     private HttpClient CreateClient(HttpMessageHandler gitHubNetwork) =>
-        factory.WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Testing");
-            builder.UseSetting("OpenWeatherMap:ApiKey", string.Empty);
-            builder.UseSetting("NewsApi:ApiKey", string.Empty);
+        ApiFactory.Authorize(factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
-                services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => gitHubNetwork));
-        }).CreateClient();
+                services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => gitHubNetwork)))
+            .CreateClient());
 
     private static HttpResponseMessage Respond(string body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Core.Models;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -13,8 +12,7 @@ namespace ApiAggregator.Tests.Api;
 
 // Runs the real HTTP pipeline (routing, binding, validation, error handling)
 // with the aggregation service replaced by a substitute.
-public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class AggregateEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private readonly IAggregationService _service = CreateServiceReturningEmptyResponse();
 
@@ -210,8 +208,8 @@ public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factor
     }
 
     private HttpClient CreateClient() =>
-        factory
+        ApiFactory.Authorize(factory
             .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
                 services.AddSingleton(_service)))
-            .CreateClient();
+            .CreateClient());
 }

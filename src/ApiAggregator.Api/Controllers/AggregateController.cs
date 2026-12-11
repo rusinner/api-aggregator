@@ -1,6 +1,7 @@
 using ApiAggregator.Api.Contracts;
 using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Core.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiAggregator.Api.Controllers;
@@ -8,6 +9,7 @@ namespace ApiAggregator.Api.Controllers;
 // Thin HTTP adapter for the aggregation endpoint: binding and validation happen in the
 // request model, all business logic stays in the Core service.
 [ApiController]
+[Authorize]
 [Route("api/aggregate")]
 [Produces("application/json")]
 public sealed class AggregateController(IAggregationService aggregationService) : ControllerBase

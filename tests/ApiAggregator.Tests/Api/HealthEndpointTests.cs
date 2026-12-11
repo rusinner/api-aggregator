@@ -1,18 +1,19 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ApiAggregator.Tests.Api;
 
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
-    public async Task GetHealth_WhenAppIsRunning_ReturnsHealthy()
+    public async Task GetHealth_WithoutToken_ReturnsHealthy()
     {
+        // Arrange
         var client = factory.CreateClient();
 
+        // Act
         var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().Be("Healthy");

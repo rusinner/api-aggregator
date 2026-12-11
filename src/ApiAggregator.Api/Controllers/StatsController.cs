@@ -1,11 +1,13 @@
 using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Core.Statistics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiAggregator.Api.Controllers;
 
 // Exposes the request statistics collected for every external API.
 [ApiController]
+[Authorize]
 [Route("api/stats")]
 [Produces("application/json")]
 public sealed class StatsController(IRequestStatisticsStore statisticsStore) : ControllerBase

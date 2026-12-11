@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup Label="Api">
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11" />
+    <!-- Pinned above the version JwtBearer brings in transitively (10.0.2): versions up to 10.0.15 have a known
+         high-severity vulnerability (GHSA-jhxf-6qff-p2jg). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
 
