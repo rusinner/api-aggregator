@@ -14,6 +14,8 @@ public sealed class InfrastructureRegistrationTests
         ["OpenWeatherMap:TimeoutSeconds"] = "7",
         ["NewsApi:BaseUrl"] = "https://news.example/",
         ["NewsApi:TimeoutSeconds"] = "8",
+        ["GitHub:BaseUrl"] = "https://github.example/api",
+        ["GitHub:TimeoutSeconds"] = "9",
     };
 
     [Fact]
@@ -26,12 +28,13 @@ public sealed class InfrastructureRegistrationTests
         var clients = provider.GetServices<IExternalApiClient>();
 
         // Assert
-        clients.Select(client => client.Name).Should().BeEquivalentTo("OpenWeatherMap", "NewsAPI");
+        clients.Select(client => client.Name).Should().BeEquivalentTo("OpenWeatherMap", "NewsAPI", "GitHub");
     }
 
     [Theory]
     [InlineData("OpenWeatherMapClient", "https://owm.example/base/", 7)]
     [InlineData("NewsApiClient", "https://news.example/", 8)]
+    [InlineData("GitHubClient", "https://github.example/api/", 9)]
     public void AddInfrastructure_WithValidConfiguration_ConfiguresEachNamedHttpClientFromItsSection(
         string httpClientName,
         string expectedBaseAddress,
@@ -58,6 +61,8 @@ public sealed class InfrastructureRegistrationTests
     [InlineData("NewsApi:BaseUrl", null)]
     [InlineData("NewsApi:PageSize", "0")]
     [InlineData("NewsApi:PageSize", "101")]
+    [InlineData("GitHub:BaseUrl", "not/absolute")]
+    [InlineData("GitHub:PageSize", "101")]
     public void AddInfrastructure_WithInvalidSetting_FailsStartupValidation(string key, string? value)
     {
         // Arrange

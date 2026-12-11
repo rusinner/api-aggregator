@@ -1,4 +1,5 @@
 using ApiAggregator.Core.Interfaces;
+using ApiAggregator.Infrastructure.Clients.GitHub;
 using ApiAggregator.Infrastructure.Clients.NewsApi;
 using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
 using ApiAggregator.Infrastructure.Options;
@@ -18,6 +19,7 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.AddExternalApiClient<OpenWeatherMapClient, OpenWeatherMapOptions>(OpenWeatherMapOptions.SectionName);
         services.AddExternalApiClient<NewsApiClient, NewsApiOptions>(NewsApiOptions.SectionName);
+        services.AddExternalApiClient<GitHubClient, GitHubOptions>(GitHubOptions.SectionName);
 
         return services;
     }
