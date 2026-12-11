@@ -2,8 +2,6 @@
 
   <PropertyGroup>
     <UserSecretsId>api-aggregator-7c1f2e8a-3b4d-4f6e-9a1c-2d5e8f0b6a37</UserSecretsId>
-    <!-- XML docs feed the Swagger UI descriptions. -->
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>

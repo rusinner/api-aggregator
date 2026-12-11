@@ -4,12 +4,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new() { Title = "API Aggregator", Version = "v1" });
-
-    var xmlPath = Path.Combine(AppContext.BaseDirectory, $"{typeof(Program).Assembly.GetName().Name}.xml");
-    options.IncludeXmlComments(xmlPath);
-});
+    options.SwaggerDoc("v1", new() { Title = "API Aggregator", Version = "v1" }));
 
 // ── Health ──
 builder.Services.AddHealthChecks();
