@@ -4,6 +4,7 @@ using ApiAggregator.Api.Middleware;
 using ApiAggregator.Api.ModelBinding;
 using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Core.Services;
+using ApiAggregator.Infrastructure.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // ── Aggregation ──
 builder.Services.AddScoped<IAggregationService, AggregationService>();
+builder.Services.AddInfrastructure();
 
 // ── Health ──
 builder.Services.AddHealthChecks();
