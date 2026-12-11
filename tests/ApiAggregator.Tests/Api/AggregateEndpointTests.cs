@@ -115,7 +115,7 @@ public sealed class AggregateEndpointTests(WebApplicationFactory<Program> factor
             .Returns(new AggregationResponse
             {
                 Items = [],
-                Sources = [new SourceStatus { Source = "News", Outcome = SourceOutcome.Failed, Error = "x" }],
+                Sources = [new SourceStatus { Source = "News", Outcome = SourceOutcome.Failed, Message = "x" }],
             });
         var client = CreateClient();
 

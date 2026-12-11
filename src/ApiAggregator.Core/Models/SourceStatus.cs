@@ -12,6 +12,7 @@ public sealed record SourceStatus
 
     public long DurationMs { get; init; }
 
-    // Short, caller-safe message; full exception details go to the logs only.
-    public string? Error { get; init; }
+    // Why the source failed or was skipped; null on success. Short and caller-safe:
+    // full exception details go to the logs only.
+    public string? Message { get; init; }
 }

@@ -8,7 +8,7 @@ namespace ApiAggregator.Tests.Core;
 internal sealed class FakeApiClient(
     string name,
     Func<AggregationQuery, CancellationToken, Task<IReadOnlyList<AggregatedItem>>> fetch,
-    bool canHandle = true) : IExternalApiClient
+    string? skipReason = null) : IExternalApiClient
 {
     private int _callCount;
 
@@ -16,7 +16,7 @@ internal sealed class FakeApiClient(
 
     public int CallCount => Volatile.Read(ref _callCount);
 
-    public bool CanHandle(AggregationQuery query) => canHandle;
+    public string? GetSkipReason(AggregationQuery query) => skipReason;
 
     public Task<IReadOnlyList<AggregatedItem>> FetchAsync(AggregationQuery query, CancellationToken cancellationToken)
     {

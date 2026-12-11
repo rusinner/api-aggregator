@@ -8,9 +8,9 @@ public interface IExternalApiClient
 {
     string Name { get; }
 
-    // Lets a source opt out when the request lacks what it needs (e.g. weather without a city),
-    // so it is reported as skipped instead of failed.
-    bool CanHandle(AggregationQuery query);
+    // Returns null when the source can serve the request, otherwise why it is not called
+    // (e.g. no city for weather, API key not configured). Skipped is reported apart from failed.
+    string? GetSkipReason(AggregationQuery query);
 
     Task<IReadOnlyList<AggregatedItem>> FetchAsync(AggregationQuery query, CancellationToken cancellationToken);
 }

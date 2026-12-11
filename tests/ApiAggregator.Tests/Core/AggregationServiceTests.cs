@@ -31,7 +31,7 @@ public sealed class AggregationServiceTests
                 news.Source.Should().Be("News");
                 news.Outcome.Should().Be(SourceOutcome.Success);
                 news.ItemCount.Should().Be(2);
-                news.Error.Should().BeNull();
+                news.Message.Should().BeNull();
             },
             github =>
             {
@@ -57,7 +57,7 @@ public sealed class AggregationServiceTests
         var failed = response.Sources.Single(status => status.Source == "GitHub");
         failed.Outcome.Should().Be(SourceOutcome.Failed);
         failed.ItemCount.Should().Be(0);
-        failed.Error.Should().Be("The source request failed.");
+        failed.Message.Should().Be("The source request failed.");
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class AggregationServiceTests
         response.Items.Select(item => item.Title).Should().Equal("n1");
         var timedOut = response.Sources.Single(status => status.Source == "Weather");
         timedOut.Outcome.Should().Be(SourceOutcome.Failed);
-        timedOut.Error.Should().Be("The source did not respond in time.");
+        timedOut.Message.Should().Be("The source did not respond in time.");
     }
 
     [Fact]
@@ -161,13 +161,13 @@ public sealed class AggregationServiceTests
     }
 
     [Fact]
-    public async Task AggregateAsync_WhenSourceCannotHandleQuery_MarksItSkippedWithoutCallingIt()
+    public async Task AggregateAsync_WhenSourceReportsSkipReason_MarksItSkippedWithReasonWithoutCallingIt()
     {
         // Arrange
         var weather = new FakeApiClient(
             "Weather",
             (_, _) => Task.FromResult<IReadOnlyList<AggregatedItem>>([TestItems.Create("w1")]),
-            canHandle: false);
+            skipReason: "Requires the 'city' parameter.");
         var service = CreateService(weather, FakeApiClient.Returning("News", TestItems.Create("n1", source: "News")));
 
         // Act
@@ -177,7 +177,7 @@ public sealed class AggregationServiceTests
         weather.CallCount.Should().Be(0);
         var skipped = response.Sources.Single(status => status.Source == "Weather");
         skipped.Outcome.Should().Be(SourceOutcome.Skipped);
-        skipped.Error.Should().BeNull();
+        skipped.Message.Should().Be("Requires the 'city' parameter.");
         response.Items.Select(item => item.Title).Should().Equal("n1");
     }
 

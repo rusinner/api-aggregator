@@ -11,8 +11,8 @@ public sealed partial class AggregationService(
     IEnumerable<IExternalApiClient> clients,
     ILogger<AggregationService> logger) : IAggregationService
 {
-    internal const string TimeoutError = "The source did not respond in time.";
-    internal const string FailureError = "The source request failed.";
+    internal const string TimeoutMessage = "The source did not respond in time.";
+    internal const string FailureMessage = "The source request failed.";
 
     private readonly IReadOnlyList<IExternalApiClient> _clients = [.. clients];
 
@@ -40,9 +40,10 @@ public sealed partial class AggregationService(
         AggregationQuery query,
         CancellationToken cancellationToken)
     {
-        if (!client.CanHandle(query))
+        var skipReason = client.GetSkipReason(query);
+        if (skipReason is not null)
         {
-            return SourceResult.Skipped(client.Name);
+            return SourceResult.Skipped(client.Name, skipReason);
         }
 
         var startedAt = Stopwatch.GetTimestamp();
@@ -67,14 +68,14 @@ public sealed partial class AggregationService(
             // so this is the HTTP timeout firing: a source failure, not a reason to abort.
             var elapsed = Stopwatch.GetElapsedTime(startedAt);
             LogSourceTimedOut(logger, exception, client.Name, (long)elapsed.TotalMilliseconds);
-            return SourceResult.Failed(client.Name, TimeoutError, elapsed);
+            return SourceResult.Failed(client.Name, TimeoutMessage, elapsed);
         }
         catch (Exception exception)
         {
             // Catch-all on purpose: isolation means any source failure becomes a status, never a 500.
             var elapsed = Stopwatch.GetElapsedTime(startedAt);
             LogSourceFailed(logger, exception, client.Name, (long)elapsed.TotalMilliseconds);
-            return SourceResult.Failed(client.Name, FailureError, elapsed);
+            return SourceResult.Failed(client.Name, FailureMessage, elapsed);
         }
     }
 
@@ -99,16 +100,16 @@ public sealed partial class AggregationService(
                 DurationMs = (long)elapsed.TotalMilliseconds,
             });
 
-        public static SourceResult Failed(string source, string error, TimeSpan elapsed) =>
+        public static SourceResult Failed(string source, string message, TimeSpan elapsed) =>
             new([], new SourceStatus
             {
                 Source = source,
                 Outcome = SourceOutcome.Failed,
                 DurationMs = (long)elapsed.TotalMilliseconds,
-                Error = error,
+                Message = message,
             });
 
-        public static SourceResult Skipped(string source) =>
-            new([], new SourceStatus { Source = source, Outcome = SourceOutcome.Skipped });
+        public static SourceResult Skipped(string source, string reason) =>
+            new([], new SourceStatus { Source = source, Outcome = SourceOutcome.Skipped, Message = reason });
     }
 }
