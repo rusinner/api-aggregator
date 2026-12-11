@@ -1,8 +1,10 @@
 using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Infrastructure.Caching;
 using ApiAggregator.Infrastructure.DependencyInjection;
+using ApiAggregator.Infrastructure.Monitoring;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace ApiAggregator.Tests.Infrastructure;
@@ -44,6 +46,19 @@ public sealed class InfrastructureRegistrationTests
 
         // Assert
         first.Should().BeOfType<MemorySourceResultCache>().And.BeSameAs(second);
+    }
+
+    [Fact]
+    public void AddInfrastructure_RegistersAnomalyMonitorAsHostedService()
+    {
+        // Arrange
+        using var provider = BuildProvider(ValidSettings);
+
+        // Act
+        var hostedServices = provider.GetServices<IHostedService>();
+
+        // Assert
+        hostedServices.Should().ContainSingle(service => service is PerformanceAnomalyMonitor);
     }
 
     [Theory]
@@ -90,6 +105,9 @@ public sealed class InfrastructureRegistrationTests
     [InlineData("Cache:MaxEntries", "0")]
     [InlineData("Statistics:FastThresholdMs", "200")]
     [InlineData("Statistics:MaxSamplesPerApi", "0")]
+    [InlineData("AnomalyDetection:CheckInterval", "00:00:00")]
+    [InlineData("AnomalyDetection:RecentWindow", "00:00:00")]
+    [InlineData("AnomalyDetection:ThresholdPercent", "0")]
     public void AddInfrastructure_WithInvalidSetting_FailsStartupValidation(string key, string? value)
     {
         // Arrange

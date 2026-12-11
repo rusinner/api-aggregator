@@ -5,6 +5,7 @@ using ApiAggregator.Infrastructure.Clients.GitHub;
 using ApiAggregator.Infrastructure.Clients.NewsApi;
 using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
 using ApiAggregator.Infrastructure.Http;
+using ApiAggregator.Infrastructure.Monitoring;
 using ApiAggregator.Infrastructure.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -43,6 +44,13 @@ public static class InfrastructureServiceCollectionExtensions
 
         // Singleton: statistics accumulate across all requests and are shared by every client.
         services.AddSingleton<IRequestStatisticsStore, RequestStatisticsStore>();
+
+        services.AddOptions<AnomalyDetectionOptions>()
+            .BindConfiguration(AnomalyDetectionOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<PerformanceAnomalyDetector>();
+        services.AddHostedService<PerformanceAnomalyMonitor>();
 
         services.AddExternalApiClient<OpenWeatherMapClient, OpenWeatherMapOptions>(OpenWeatherMapOptions.SectionName, OpenWeatherMapClient.SourceName);
         services.AddExternalApiClient<NewsApiClient, NewsApiOptions>(NewsApiOptions.SectionName, NewsApiClient.SourceName);
