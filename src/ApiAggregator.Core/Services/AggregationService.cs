@@ -62,10 +62,10 @@ public sealed partial class AggregationService(
             // reporting the source as failed.
             throw;
         }
-        catch (OperationCanceledException exception)
+        catch (Exception exception) when (exception is OperationCanceledException or TimeoutException)
         {
-            // Same exception type as a caller cancellation, but our token is not cancelled,
-            // so this is the HTTP timeout firing: a source failure, not a reason to abort.
+            // Our token is not cancelled, so this is a timeout (HttpClient or resilience pipeline),
+            // not the caller leaving: a source failure, not a reason to abort the whole request.
             var elapsed = Stopwatch.GetElapsedTime(startedAt);
             LogSourceTimedOut(logger, exception, client.Name, (long)elapsed.TotalMilliseconds);
             return SourceResult.Failed(client.Name, TimeoutMessage, elapsed);

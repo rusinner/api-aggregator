@@ -11,11 +11,11 @@ public sealed class InfrastructureRegistrationTests
     private static readonly Dictionary<string, string?> ValidSettings = new()
     {
         ["OpenWeatherMap:BaseUrl"] = "https://owm.example/base",
-        ["OpenWeatherMap:TimeoutSeconds"] = "7",
+        ["OpenWeatherMap:TotalTimeout"] = "00:00:07",
         ["NewsApi:BaseUrl"] = "https://news.example/",
-        ["NewsApi:TimeoutSeconds"] = "8",
+        ["NewsApi:TotalTimeout"] = "00:00:08",
         ["GitHub:BaseUrl"] = "https://github.example/api",
-        ["GitHub:TimeoutSeconds"] = "9",
+        ["GitHub:TotalTimeout"] = "00:00:09",
     };
 
     [Fact]
@@ -32,13 +32,12 @@ public sealed class InfrastructureRegistrationTests
     }
 
     [Theory]
-    [InlineData("OpenWeatherMapClient", "https://owm.example/base/", 7)]
-    [InlineData("NewsApiClient", "https://news.example/", 8)]
-    [InlineData("GitHubClient", "https://github.example/api/", 9)]
+    [InlineData("OpenWeatherMapClient", "https://owm.example/base/")]
+    [InlineData("NewsApiClient", "https://news.example/")]
+    [InlineData("GitHubClient", "https://github.example/api/")]
     public void AddInfrastructure_WithValidConfiguration_ConfiguresEachNamedHttpClientFromItsSection(
         string httpClientName,
-        string expectedBaseAddress,
-        int expectedTimeoutSeconds)
+        string expectedBaseAddress)
     {
         // Arrange
         using var provider = BuildProvider(ValidSettings);
@@ -49,15 +48,21 @@ public sealed class InfrastructureRegistrationTests
 
         // Assert
         httpClient.BaseAddress.Should().Be(new Uri(expectedBaseAddress));
-        httpClient.Timeout.Should().Be(TimeSpan.FromSeconds(expectedTimeoutSeconds));
+        httpClient.Timeout.Should().Be(Timeout.InfiniteTimeSpan);
         httpClient.DefaultRequestHeaders.UserAgent.ToString().Should().Be("ApiAggregator/1.0");
     }
 
     [Theory]
     [InlineData("OpenWeatherMap:BaseUrl", null)]
     [InlineData("OpenWeatherMap:BaseUrl", "relative/path")]
-    [InlineData("OpenWeatherMap:TimeoutSeconds", "0")]
-    [InlineData("OpenWeatherMap:TimeoutSeconds", "61")]
+    [InlineData("OpenWeatherMap:TotalTimeout", "00:00:00")]
+    [InlineData("OpenWeatherMap:TotalTimeout", "00:01:01")]
+    [InlineData("OpenWeatherMap:AttemptTimeout", "00:00:00.001")]
+    [InlineData("OpenWeatherMap:AttemptTimeout", "00:00:16")]
+    [InlineData("OpenWeatherMap:AttemptTimeout", "00:00:07")]
+    [InlineData("OpenWeatherMap:MaxRetryAttempts", "0")]
+    [InlineData("OpenWeatherMap:MaxRetryAttempts", "6")]
+    [InlineData("OpenWeatherMap:RetryBaseDelay", "00:00:11")]
     [InlineData("NewsApi:BaseUrl", null)]
     [InlineData("NewsApi:PageSize", "0")]
     [InlineData("NewsApi:PageSize", "101")]
@@ -72,12 +77,15 @@ public sealed class InfrastructureRegistrationTests
         using var provider = BuildProvider(settings);
 
         // Act
-        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var thrown = Record.Exception(() => provider.GetRequiredService<IStartupValidator>().Validate());
 
-        // Assert
+        // Assert: the resilience package validates its own options from ours too, so several
+        // failures can be reported together; ours must be among them.
         var sectionName = key.Split(':')[0];
-        act.Should().Throw<OptionsValidationException>()
-            .Which.OptionsType.Name.Should().Be($"{sectionName}Options");
+        thrown.Should().NotBeNull();
+        IEnumerable<Exception> failures = thrown is AggregateException aggregate ? aggregate.InnerExceptions : [thrown!];
+        failures.OfType<OptionsValidationException>()
+            .Should().Contain(failure => failure.OptionsType.Name == $"{sectionName}Options");
     }
 
     private static ServiceProvider BuildProvider(Dictionary<string, string?> settings)

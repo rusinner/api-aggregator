@@ -2,9 +2,12 @@ using ApiAggregator.Core.Interfaces;
 using ApiAggregator.Infrastructure.Clients.GitHub;
 using ApiAggregator.Infrastructure.Clients.NewsApi;
 using ApiAggregator.Infrastructure.Clients.OpenWeatherMap;
+using ApiAggregator.Infrastructure.Http;
 using ApiAggregator.Infrastructure.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using Polly;
 
 namespace ApiAggregator.Infrastructure.DependencyInjection;
 
@@ -14,6 +17,10 @@ public static class InfrastructureServiceCollectionExtensions
 {
     // Generic and free of personal data; GitHub and NewsAPI reject requests without a User-Agent.
     private const string UserAgent = "ApiAggregator/1.0";
+
+    internal const int CircuitBreakerMinimumThroughput = 5;
+    private const double CircuitBreakerFailureRatio = 0.5;
+    private static readonly TimeSpan CircuitBreakerBreakDuration = TimeSpan.FromSeconds(30);
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
@@ -38,15 +45,45 @@ public static class InfrastructureServiceCollectionExtensions
         // AddHttpClient<IExternalApiClient, TClient> would name all of them after the interface
         // and they would share (and overwrite) one BaseAddress.
         services.AddHttpClient<TClient>((serviceProvider, httpClient) =>
-        {
-            var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
-            httpClient.BaseAddress = WithTrailingSlash(options.BaseUrl!);
-            httpClient.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        });
+            {
+                var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
+                httpClient.BaseAddress = WithTrailingSlash(options.BaseUrl!);
+                httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+
+                // The resilience pipeline's total timeout governs; a second, independent
+                // HttpClient timeout would only make the effective limit harder to reason about.
+                httpClient.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            // Added first, so it is the outermost handler and sees the pipeline's final exception.
+            .AddHttpMessageHandler(() => new ResilienceExceptionTranslationHandler())
+            .AddStandardResilienceHandler()
+            .Configure((resilience, serviceProvider) =>
+                ConfigureResilience(resilience, serviceProvider.GetRequiredService<IOptions<TOptions>>().Value));
 
         // AggregationService receives every source through IEnumerable<IExternalApiClient>.
         services.AddTransient<IExternalApiClient>(serviceProvider => serviceProvider.GetRequiredService<TClient>());
+    }
+
+    // Standard pipeline, outermost first: total timeout -> retry -> circuit breaker -> attempt timeout.
+    // Retries cover transient failures only (HttpRequestException, 408, 429, 5xx, attempt timeouts).
+    private static void ConfigureResilience(HttpStandardResilienceOptions resilience, ExternalApiOptions options)
+    {
+        resilience.TotalRequestTimeout.Timeout = options.TotalTimeout;
+        resilience.AttemptTimeout.Timeout = options.AttemptTimeout;
+
+        resilience.Retry.MaxRetryAttempts = options.MaxRetryAttempts;
+        resilience.Retry.Delay = options.RetryBaseDelay;
+        resilience.Retry.BackoffType = DelayBackoffType.Exponential;
+
+        // Jitter spreads retries from many requests so they do not hit a recovering API in lockstep.
+        resilience.Retry.UseJitter = true;
+
+        // Open after at least 5 calls in 30 s with half of them failing, then fail fast for 30 s
+        // instead of piling more load (and latency) onto an API that is already down.
+        resilience.CircuitBreaker.SamplingDuration = ExternalApiOptions.CircuitBreakerSamplingDuration;
+        resilience.CircuitBreaker.MinimumThroughput = CircuitBreakerMinimumThroughput;
+        resilience.CircuitBreaker.FailureRatio = CircuitBreakerFailureRatio;
+        resilience.CircuitBreaker.BreakDuration = CircuitBreakerBreakDuration;
     }
 
     // Without the trailing slash a relative path replaces the last segment of the base URL

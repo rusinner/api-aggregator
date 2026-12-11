@@ -101,6 +101,21 @@ public sealed class AggregationServiceTests
     }
 
     [Fact]
+    public async Task AggregateAsync_WhenResiliencePipelineTimesOut_MarksItFailedWithTimeoutError()
+    {
+        // Arrange: the infrastructure translates Polly's timeout into the BCL TimeoutException.
+        var service = CreateService(FakeApiClient.Throwing("Weather", new TimeoutException("pipeline timeout")));
+
+        // Act
+        var response = await service.AggregateAsync(AnyQuery, TestContext.Current.CancellationToken);
+
+        // Assert
+        var timedOut = response.Sources.Single();
+        timedOut.Outcome.Should().Be(SourceOutcome.Failed);
+        timedOut.Message.Should().Be("The source did not respond in time.");
+    }
+
+    [Fact]
     public async Task AggregateAsync_WhenCallerCancels_PropagatesCancellation()
     {
         // Arrange
