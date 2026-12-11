@@ -61,6 +61,8 @@ public sealed class InfrastructureRegistrationTests
     [InlineData("NewsApi:BaseUrl", null)]
     [InlineData("NewsApi:PageSize", "0")]
     [InlineData("NewsApi:PageSize", "101")]
+    [InlineData("NewsApi:Language", "english")]
+    [InlineData("NewsApi:Language", "e&n")]
     [InlineData("GitHub:BaseUrl", "not/absolute")]
     [InlineData("GitHub:PageSize", "101")]
     public void AddInfrastructure_WithInvalidSetting_FailsStartupValidation(string key, string? value)

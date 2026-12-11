@@ -64,10 +64,18 @@ public sealed class NewsApiClient(HttpClient httpClient, IOptions<NewsApiOptions
         return [.. (body.Articles ?? []).Where(IsUsable).Select(Map)];
     }
 
-    private Uri BuildRequestUri(string searchText) =>
-        new(
-            $"v2/everything?q={Uri.EscapeDataString(searchText)}&pageSize={_options.PageSize}&sortBy=publishedAt",
-            UriKind.Relative);
+    private Uri BuildRequestUri(string searchText)
+    {
+        var path = $"v2/everything?q={Uri.EscapeDataString(searchText)}&pageSize={_options.PageSize}&sortBy=publishedAt";
+
+        // Without a language NewsAPI mixes every language; leaving it unset keeps that option open.
+        if (!string.IsNullOrWhiteSpace(_options.Language))
+        {
+            path += $"&language={_options.Language}";
+        }
+
+        return new Uri(path, UriKind.Relative);
+    }
 
     // Only NewsAPI's machine-readable code is kept for diagnostics; its free-text message is not needed.
     private static async Task<string?> TryReadErrorCodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)

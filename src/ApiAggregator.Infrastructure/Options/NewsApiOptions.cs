@@ -10,6 +10,10 @@ public sealed class NewsApiOptions : ExternalApiOptions
     // Optional on purpose: without it the source is reported as skipped and the others still work.
     public string? ApiKey { get; set; }
 
+    // ISO 639-1 code (e.g. "en"); the pattern also guarantees the value is safe to put in the URL.
+    [RegularExpression("^[a-z]{2}$")]
+    public string? Language { get; set; }
+
     // NewsAPI caps pageSize at 100.
     [Range(1, 100)]
     public int PageSize { get; set; } = 20;

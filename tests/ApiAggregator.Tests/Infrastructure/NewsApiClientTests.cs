@@ -68,6 +68,23 @@ public sealed class NewsApiClientTests
         request.RequestUri.AbsoluteUri.Should().NotContain(ApiKey);
     }
 
+    [Theory]
+    [InlineData("en", "https://newsapi.example/v2/everything?q=dotnet&pageSize=20&sortBy=publishedAt&language=en")]
+    [InlineData(null, "https://newsapi.example/v2/everything?q=dotnet&pageSize=20&sortBy=publishedAt")]
+    [InlineData("", "https://newsapi.example/v2/everything?q=dotnet&pageSize=20&sortBy=publishedAt")]
+    public async Task FetchAsync_WithLanguageSetting_AddsLanguageOnlyWhenConfigured(string? language, string expectedUri)
+    {
+        // Arrange
+        var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, ArticlesResponse);
+        var client = CreateClient(handler, language: language);
+
+        // Act
+        await client.FetchAsync(new AggregationQuery { Query = "dotnet" }, TestContext.Current.CancellationToken);
+
+        // Assert
+        handler.LastRequest!.RequestUri!.AbsoluteUri.Should().Be(expectedUri);
+    }
+
     [Fact]
     public async Task FetchAsync_WithSuccessfulResponse_MapsArticlesAndDropsRemovedOnes()
     {
@@ -172,7 +189,11 @@ public sealed class NewsApiClientTests
         reason.Should().Be(expectedReason);
     }
 
-    private static NewsApiClient CreateClient(StubHttpMessageHandler handler, string? apiKey = ApiKey, int pageSize = 20) =>
+    private static NewsApiClient CreateClient(
+        StubHttpMessageHandler handler,
+        string? apiKey = ApiKey,
+        int pageSize = 20,
+        string? language = null) =>
         new(
             handler.CreateClient(BaseUrl),
             Microsoft.Extensions.Options.Options.Create(new NewsApiOptions
@@ -180,5 +201,6 @@ public sealed class NewsApiClientTests
                 BaseUrl = new Uri(BaseUrl),
                 ApiKey = apiKey,
                 PageSize = pageSize,
+                Language = language,
             }));
 }
