@@ -88,6 +88,8 @@ public sealed class InfrastructureRegistrationTests
     [InlineData("Cache:FreshTtl", "00:00:00")]
     [InlineData("Cache:StaleTtl", "00:05:00")]
     [InlineData("Cache:MaxEntries", "0")]
+    [InlineData("Statistics:FastThresholdMs", "200")]
+    [InlineData("Statistics:MaxSamplesPerApi", "0")]
     public void AddInfrastructure_WithInvalidSetting_FailsStartupValidation(string key, string? value)
     {
         // Arrange

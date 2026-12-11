@@ -1,4 +1,5 @@
 using ApiAggregator.Core.Interfaces;
+using ApiAggregator.Core.Statistics;
 using ApiAggregator.Infrastructure.Caching;
 using ApiAggregator.Infrastructure.Clients.GitHub;
 using ApiAggregator.Infrastructure.Clients.NewsApi;
@@ -35,14 +36,25 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ISourceResultCache, MemorySourceResultCache>();
 
-        services.AddExternalApiClient<OpenWeatherMapClient, OpenWeatherMapOptions>(OpenWeatherMapOptions.SectionName);
-        services.AddExternalApiClient<NewsApiClient, NewsApiOptions>(NewsApiOptions.SectionName);
-        services.AddExternalApiClient<GitHubClient, GitHubOptions>(GitHubOptions.SectionName);
+        services.AddOptions<StatisticsOptions>()
+            .BindConfiguration(StatisticsOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // Singleton: statistics accumulate across all requests and are shared by every client.
+        services.AddSingleton<IRequestStatisticsStore, RequestStatisticsStore>();
+
+        services.AddExternalApiClient<OpenWeatherMapClient, OpenWeatherMapOptions>(OpenWeatherMapOptions.SectionName, OpenWeatherMapClient.SourceName);
+        services.AddExternalApiClient<NewsApiClient, NewsApiOptions>(NewsApiOptions.SectionName, NewsApiClient.SourceName);
+        services.AddExternalApiClient<GitHubClient, GitHubOptions>(GitHubOptions.SectionName, GitHubClient.SourceName);
 
         return services;
     }
 
-    private static void AddExternalApiClient<TClient, TOptions>(this IServiceCollection services, string sectionName)
+    private static void AddExternalApiClient<TClient, TOptions>(
+        this IServiceCollection services,
+        string sectionName,
+        string sourceName)
         where TClient : class, IExternalApiClient
         where TOptions : ExternalApiOptions
     {
@@ -55,7 +67,7 @@ public static class InfrastructureServiceCollectionExtensions
         // Registered by concrete type, so each client gets its own named HttpClient configuration.
         // AddHttpClient<IExternalApiClient, TClient> would name all of them after the interface
         // and they would share (and overwrite) one BaseAddress.
-        services.AddHttpClient<TClient>((serviceProvider, httpClient) =>
+        var httpClientBuilder = services.AddHttpClient<TClient>((serviceProvider, httpClient) =>
             {
                 var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
                 httpClient.BaseAddress = WithTrailingSlash(options.BaseUrl!);
@@ -66,10 +78,17 @@ public static class InfrastructureServiceCollectionExtensions
                 httpClient.Timeout = Timeout.InfiniteTimeSpan;
             })
             // Added first, so it is the outermost handler and sees the pipeline's final exception.
-            .AddHttpMessageHandler(() => new ResilienceExceptionTranslationHandler())
+            .AddHttpMessageHandler(() => new ResilienceExceptionTranslationHandler());
+
+        httpClientBuilder
             .AddStandardResilienceHandler()
             .Configure((resilience, serviceProvider) =>
                 ConfigureResilience(resilience, serviceProvider.GetRequiredService<IOptions<TOptions>>().Value));
+
+        // Added after the resilience handler, so it runs inside it: every attempt, retries
+        // included, is measured as a separate call to the external API.
+        httpClientBuilder.AddHttpMessageHandler(serviceProvider =>
+            new RequestStatisticsHandler(serviceProvider.GetRequiredService<IRequestStatisticsStore>(), sourceName));
 
         // AggregationService receives every source through IEnumerable<IExternalApiClient>.
         services.AddTransient<IExternalApiClient>(serviceProvider => serviceProvider.GetRequiredService<TClient>());
