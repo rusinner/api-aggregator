@@ -66,7 +66,10 @@ public sealed class NewsApiClient(HttpClient httpClient, IOptions<NewsApiOptions
 
     private Uri BuildRequestUri(string searchText)
     {
-        var path = $"v2/everything?q={Uri.EscapeDataString(searchText)}&pageSize={_options.PageSize}&sortBy=publishedAt";
+        // searchIn: by default NewsAPI also matches the full article body, which returns many
+        // articles that only mention the term in passing.
+        var path = $"v2/everything?q={Uri.EscapeDataString(searchText)}&searchIn=title,description" +
+                   $"&pageSize={_options.PageSize}&sortBy=publishedAt";
 
         // Without a language NewsAPI mixes every language; leaving it unset keeps that option open.
         if (!string.IsNullOrWhiteSpace(_options.Language))

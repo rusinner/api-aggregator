@@ -150,7 +150,7 @@ restarting the app invalidates existing tokens.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `query` | string, ≤ 200 | | Search text for NewsAPI and GitHub. At least one of `query` or `city` is required. |
+| `query` | string, ≤ 200 | | Search text for NewsAPI (matched in article titles and descriptions) and GitHub. At least one of `query` or `city` is required. |
 | `city` | string, ≤ 100 | | City for the current weather (OpenWeatherMap). |
 | `category` | string, ≤ 50 | | Keep only items of this category: `weather`, `news` or `repository` (case-insensitive). |
 | `from` | ISO 8601 date or date-time | | Keep items dated at or after this instant. |
@@ -191,12 +191,12 @@ shortened):
     },
     {
       "source": "NewsAPI",
-      "title": "Windows 10 computer refreshes at random times, closes all open tabs.",
-      "description": "My Windows 10 computer refreshes at random times...",
-      "date": "2026-12-10T08:09:15+00:00",
+      "title": "attackmap-analyzer-dotnet 0.3.0",
+      "description": "C# / .NET (ASP.NET Core) ecosystem analyzer plugin for AttackMap (minimal APIs, attribute routing, EF Core, Identity, JwtBearer).",
+      "date": "2026-11-25T19:02:03+00:00",
       "category": "news",
-      "url": "https://www.bleepingcomputer.com/forums/t/820423/windows-10-computer-refreshes-at-random-times-closes-all-open-tabs/",
-      "extra": { "sourceName": "BleepingComputer" }
+      "url": "https://pypi.org/project/attackmap-analyzer-dotnet/0.3.0/",
+      "extra": { "sourceName": "Pypi.org" }
     }
   ],
   "sources": [

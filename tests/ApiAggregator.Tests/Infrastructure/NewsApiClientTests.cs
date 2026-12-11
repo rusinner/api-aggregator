@@ -63,15 +63,15 @@ public sealed class NewsApiClientTests
         // Assert
         var request = handler.LastRequest!;
         request.RequestUri!.AbsoluteUri.Should().Be(
-            "https://newsapi.example/v2/everything?q=c%23%20%26%20.net&pageSize=15&sortBy=publishedAt");
+            "https://newsapi.example/v2/everything?q=c%23%20%26%20.net&searchIn=title,description&pageSize=15&sortBy=publishedAt");
         request.Headers.GetValues("X-Api-Key").Should().Equal(ApiKey);
         request.RequestUri.AbsoluteUri.Should().NotContain(ApiKey);
     }
 
     [Theory]
-    [InlineData("en", "https://newsapi.example/v2/everything?q=dotnet&pageSize=20&sortBy=publishedAt&language=en")]
-    [InlineData(null, "https://newsapi.example/v2/everything?q=dotnet&pageSize=20&sortBy=publishedAt")]
-    [InlineData("", "https://newsapi.example/v2/everything?q=dotnet&pageSize=20&sortBy=publishedAt")]
+    [InlineData("en", "https://newsapi.example/v2/everything?q=dotnet&searchIn=title,description&pageSize=20&sortBy=publishedAt&language=en")]
+    [InlineData(null, "https://newsapi.example/v2/everything?q=dotnet&searchIn=title,description&pageSize=20&sortBy=publishedAt")]
+    [InlineData("", "https://newsapi.example/v2/everything?q=dotnet&searchIn=title,description&pageSize=20&sortBy=publishedAt")]
     public async Task FetchAsync_WithLanguageSetting_AddsLanguageOnlyWhenConfigured(string? language, string expectedUri)
     {
         // Arrange
