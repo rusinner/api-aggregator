@@ -1,5 +1,7 @@
 # API Aggregator
 
+[![CI](https://github.com/rusinner/api-aggregator/actions/workflows/ci.yml/badge.svg)](https://github.com/rusinner/api-aggregator/actions/workflows/ci.yml)
+
 An ASP.NET Core (.NET 10) Web API that queries three external APIs in parallel and returns
 their results as one list that can be filtered and sorted. The sources are
 **OpenWeatherMap** (current weather), **NewsAPI** (articles) and **GitHub** (repository
